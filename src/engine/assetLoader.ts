@@ -57,7 +57,10 @@ export function normalizeModel(
 
   const wrapper = new THREE.Group();
   wrapper.name = `${root.name || 'asset'}_normalized`;
-  wrapper.add(root);
+  const pivot = new THREE.Group();
+  pivot.name = `${root.name || 'asset'}_pivot`;
+  pivot.add(root);
+  wrapper.add(pivot);
 
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
@@ -77,28 +80,28 @@ export function normalizeModel(
   });
 
   wrapper.updateMatrixWorld(true);
-  const rawBox = new THREE.Box3().setFromObject(root);
+  const rawBox = new THREE.Box3().setFromObject(pivot);
   const rawSize = new THREE.Vector3();
   rawBox.getSize(rawSize);
 
   if (targetHeight && rawSize.y > 0.0001) {
     const scaleFactor = targetHeight / rawSize.y;
-    root.scale.multiplyScalar(scaleFactor);
+    pivot.scale.multiplyScalar(scaleFactor);
     wrapper.updateMatrixWorld(true);
   }
 
-  const scaledBox = new THREE.Box3().setFromObject(root);
+  const scaledBox = new THREE.Box3().setFromObject(pivot);
   const scaledCenter = new THREE.Vector3();
   const finalSize = new THREE.Vector3();
   scaledBox.getCenter(scaledCenter);
   scaledBox.getSize(finalSize);
 
   if (centerXZ) {
-    root.position.x -= scaledCenter.x;
-    root.position.z -= scaledCenter.z;
+    pivot.position.x -= scaledCenter.x;
+    pivot.position.z -= scaledCenter.z;
   }
   // Ground feet / plinth exactly at y = 0
-  root.position.y -= scaledBox.min.y;
+  pivot.position.y -= scaledBox.min.y;
   wrapper.updateMatrixWorld(true);
 
   return { wrapper, size: finalSize };

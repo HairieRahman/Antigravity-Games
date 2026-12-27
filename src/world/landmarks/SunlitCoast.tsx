@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import {
+  NormalizedGlbModel,
   createOceanWaterMaterial,
   createProceduralStandardMaterial,
 } from '../../engine';
@@ -247,26 +248,62 @@ export function SunlitCoast({ secretFound, sunDirection, fogColor }: SunlitCoast
         ))}
       </group>
 
-      {/* ================== MOORED BOBBING SAILBOATS (2) ================== */}
+      {/* ================== MOORED BOBBING PERAHU NELAYAN BOATS (2) ================== */}
       <group ref={boatARef} position={[-25.5, WATER_LEVEL + 0.14, 51.5]} rotation={[0, 0.65, 0]}>
-        <mesh geometry={assets.hullGeom} material={assets.timber} castShadow receiveShadow />
-        <mesh position={[0, 1.85, 0]} material={assets.timber} castShadow>
-          <cylinderGeometry args={[0.06, 0.09, 3.6, 6]} />
-        </mesh>
-        <mesh position={[0.55, 2.05, 0]} rotation={[0, 0.25, 0]} material={assets.sailCanvas} castShadow>
-          <planeGeometry args={[1.35, 2.25]} />
-        </mesh>
+        <NormalizedGlbModel
+          model="perahu-nelayan.glb"
+          targetHeight={1.55}
+          position={[0, -0.26, 0]}
+          fallback={
+            <>
+              <mesh geometry={assets.hullGeom} material={assets.timber} castShadow receiveShadow />
+              <mesh position={[0, 1.85, 0]} material={assets.timber} castShadow>
+                <cylinderGeometry args={[0.06, 0.09, 3.6, 6]} />
+              </mesh>
+              <mesh position={[0.55, 2.05, 0]} rotation={[0, 0.25, 0]} material={assets.sailCanvas} castShadow>
+                <planeGeometry args={[1.35, 2.25]} />
+              </mesh>
+            </>
+          }
+        />
       </group>
 
       <group ref={boatBRef} position={[-35.8, WATER_LEVEL + 0.14, 46.8]} rotation={[0, -0.5, 0]}>
-        <mesh geometry={assets.hullGeom} material={assets.timber} castShadow receiveShadow />
-        <mesh position={[0, 1.55, 0]} material={assets.timber} castShadow>
-          <cylinderGeometry args={[0.055, 0.08, 3.0, 6]} />
-        </mesh>
-        <mesh position={[-0.48, 1.75, 0]} rotation={[0, -0.22, 0]} material={assets.sailCanvas} castShadow>
-          <planeGeometry args={[1.15, 1.9]} />
-        </mesh>
+        <NormalizedGlbModel
+          model="perahu-nelayan.glb"
+          targetHeight={1.42}
+          position={[0, -0.24, 0]}
+          fallback={
+            <>
+              <mesh geometry={assets.hullGeom} material={assets.timber} castShadow receiveShadow />
+              <mesh position={[0, 1.55, 0]} material={assets.timber} castShadow>
+                <cylinderGeometry args={[0.055, 0.08, 3.0, 6]} />
+              </mesh>
+              <mesh position={[-0.48, 1.75, 0]} rotation={[0, -0.22, 0]} material={assets.sailCanvas} castShadow>
+                <planeGeometry args={[1.15, 1.9]} />
+              </mesh>
+            </>
+          }
+        />
       </group>
+
+      {/* ================== TROPICAL COCONUT PALMS (POKOK KELAPA .GLB) ================== */}
+      {[
+        { x: -12.5, z: 34.5, h: 8.6, rot: 0.4 },
+        { x: -22.5, z: 33.0, h: 7.8, rot: 2.1 },
+        { x: -5.5, z: 38.5, h: 9.1, rot: 1.3 },
+        { x: 4.5, z: 39.2, h: 8.2, rot: 3.8 },
+        { x: -33.5, z: 29.8, h: 7.6, rot: 4.9 },
+        { x: -41.0, z: 20.5, h: 8.4, rot: 0.9 },
+      ].map((palm, idx) => (
+        <NormalizedGlbModel
+          key={`palm-${idx}`}
+          model="pokok-kelapa.glb"
+          targetHeight={palm.h}
+          position={[palm.x, sampleTerrainHeight(palm.x, palm.z) - 0.18, palm.z]}
+          rotation={[0, palm.rot, 0]}
+        />
+      ))}
 
       {/* ================== COASTAL LIGHTHOUSE ================== */}
       <group name="coastal-lighthouse" position={[LANDMARKS.lighthouse.x, lighthouseY, LANDMARKS.lighthouse.z]}>

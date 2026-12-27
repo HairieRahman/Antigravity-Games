@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import type { AvatarCustomization, EmoteId } from './avatarTypes';
+import { GlbPlayableAvatar } from './GlbPlayableAvatar';
 
 export interface AvatarAnimDriver {
   speed: number;
@@ -24,12 +25,23 @@ export interface PlayerAvatarProps {
 }
 
 /**
- * Articulated stylized humanoid avatar (Sky / BotW inspired rounded proportions):
- * - Sculpted torso, collar scarf, head with expressive eyes, articulated arms & legs, boots
- * - Multi-segment physics-swaying cape/scarf reacting to run velocity & wind
- * - Deployable glowing Glider Wings, gilded Sprint Boots, and unlockable Levitate emote
+ * Renders either the customizable stylized Skyfarer avatar or a rigged Malaysian `.glb`
+ * traveler (`lelaki-batik.glb` / `wanita-kebaya.glb`) with live synced animations.
  */
-export function PlayerAvatar({
+export function PlayerAvatar(props: PlayerAvatarProps) {
+  const style = props.customization.modelStyle ?? 'stylized';
+  if (style === 'batik' || style === 'kebaya') {
+    return (
+      <GlbPlayableAvatar
+        model={style === 'batik' ? 'lelaki-batik.glb' : 'wanita-kebaya.glb'}
+        driverRef={props.driverRef}
+      />
+    );
+  }
+  return <StylizedPlayerAvatar {...props} />;
+}
+
+function StylizedPlayerAvatar({
   customization,
   capeStyle = 'classic',
   hasSprintBoots = false,

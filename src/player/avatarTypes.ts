@@ -13,7 +13,10 @@ export type EmoteId =
   | 'spin'
   | 'levitate';
 
+export type AvatarModelStyle = 'stylized' | 'batik' | 'kebaya';
+
 export interface AvatarCustomization {
+  modelStyle?: AvatarModelStyle;
   outfitColor: string;
   capeColor: string;
   skinTone: string;
@@ -22,6 +25,7 @@ export interface AvatarCustomization {
 }
 
 export const DEFAULT_AVATAR_CUSTOMIZATION: AvatarCustomization = {
+  modelStyle: 'stylized',
   outfitColor: '#2e6f9e',
   capeColor: '#e0644c',
   skinTone: '#f2c9a6',

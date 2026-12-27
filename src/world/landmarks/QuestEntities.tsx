@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { createProceduralStandardMaterial } from '../../engine';
+import { NormalizedGlbModel, createProceduralStandardMaterial } from '../../engine';
 import { QUEST_DATA } from '../../mysteries';
 import type { PersistedQuestProgress } from '../../economy';
 import type { PlayerTelemetry } from '../../player';
@@ -317,41 +317,52 @@ export function QuestEntities({
 
   return (
     <group name="world-quest-entities">
-      {/* ================== STYLIZED NPC SCHOLARS (KEEPER LYRA & ARCHIVIST ROWAN) ================== */}
+      {/* ================== ANIMATED NPC SCHOLARS (WANITA KEBAYA & LELAKI BATIK .GLB) ================== */}
       {QUEST_DATA.quests.keepersTrial.npcs.map((npc, idx) => {
         const ny = sampleTerrainHeight(npc.position[0], npc.position[1]);
         const robeMat = idx === 0 ? assets.robeLyra : assets.robeRowan;
         const rotY = idx === 0 ? -Math.PI * 0.72 : -Math.PI * 0.45;
+        const glbModel = idx === 0 ? 'wanita-kebaya.glb' : 'lelaki-batik.glb';
+        const glbAnim = idx === 0 ? 'idle' : 'salam';
         return (
           <group key={npc.id} name={npc.id} position={[npc.position[0], ny, npc.position[1]]} rotation={[0, rotY, 0]}>
             {/* Grounded stone mat */}
             <mesh position={[0, 0.05, 0]} material={assets.plaster} receiveShadow>
               <cylinderGeometry args={[1.05, 1.18, 0.1, 10]} />
             </mesh>
-            {/* Layered Scholar Robes */}
-            <mesh position={[0, 0.65, 0]} material={robeMat} castShadow receiveShadow>
-              <cylinderGeometry args={[0.26, 0.46, 1.25, 12]} />
-            </mesh>
-            <mesh position={[0, 1.15, 0]} material={assets.cloakTrim} castShadow>
-              <torusGeometry args={[0.26, 0.065, 8, 16]} />
-            </mesh>
-            {/* Head & Scholar Hood */}
-            <mesh position={[0, 1.5, 0]} material={assets.skin} castShadow>
-              <sphereGeometry args={[0.21, 14, 12]} />
-            </mesh>
-            <mesh position={[0, 1.58, 0.04]} material={robeMat} castShadow>
-              <sphereGeometry args={[0.24, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
-            </mesh>
-            {/* Held Scroll */}
-            <mesh position={[0.32, 1.02, -0.18]} rotation={[0.4, 0, 0.3]} material={assets.parchment} castShadow>
-              <cylinderGeometry args={[0.055, 0.055, 0.44, 8]} />
-            </mesh>
+            {/* Rigged Animated Malaysian Scholar GLB (with instant stylized fallback while loading) */}
+            <NormalizedGlbModel
+              model={glbModel}
+              targetHeight={idx === 0 ? 1.78 : 1.84}
+              position={[0, 0.08, 0]}
+              rotation={[0, Math.PI, 0]}
+              animationName={glbAnim}
+              fallback={
+                <>
+                  <mesh position={[0, 0.65, 0]} material={robeMat} castShadow receiveShadow>
+                    <cylinderGeometry args={[0.26, 0.46, 1.25, 12]} />
+                  </mesh>
+                  <mesh position={[0, 1.15, 0]} material={assets.cloakTrim} castShadow>
+                    <torusGeometry args={[0.26, 0.065, 8, 16]} />
+                  </mesh>
+                  <mesh position={[0, 1.5, 0]} material={assets.skin} castShadow>
+                    <sphereGeometry args={[0.21, 14, 12]} />
+                  </mesh>
+                  <mesh position={[0, 1.58, 0.04]} material={robeMat} castShadow>
+                    <sphereGeometry args={[0.24, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
+                  </mesh>
+                  <mesh position={[0.32, 1.02, -0.18]} rotation={[0.4, 0, 0.3]} material={assets.parchment} castShadow>
+                    <cylinderGeometry args={[0.055, 0.055, 0.44, 8]} />
+                  </mesh>
+                </>
+              }
+            />
             {/* Floating Selective-Bloom Scholar Lantern */}
             <mesh
               ref={(el) => {
                 npcLanternRefs.current[idx] = el;
               }}
-              position={[-0.45, 2.05, -0.1]}
+              position={[-0.58, 2.05, -0.1]}
               material={assets.companionGlow}
             >
               <octahedronGeometry args={[0.17, 0]} />
@@ -359,6 +370,10 @@ export function QuestEntities({
           </group>
         );
       })}
+
+      {/* ================== ANIMATED KANCIL WILDLIFE ROAMING WHISPERING GROVE ================== */}
+      <RoamingKancil centerX={38} centerZ={7} radiusX={6.5} radiusZ={4.8} speed={0.28} phase={0} />
+      <RoamingKancil centerX={49} centerZ={-13} radiusX={5.2} radiusZ={6.0} speed={0.24} phase={2.6} />
 
       {/* ================== 3 ENVIRONMENTAL CLUES AROUND OBSERVATORY ================== */}
       {QUEST_DATA.quests.brokenAstrolabe.clues.map((clue, idx) => {
@@ -512,6 +527,49 @@ export function QuestEntities({
             <cylinderGeometry args={[0.16, 0.55, 18, 10, 1, true]} />
           </mesh>
         ))}
+    </group>
+  );
+}
+
+interface RoamingKancilProps {
+  centerX: number;
+  centerZ: number;
+  radiusX: number;
+  radiusZ: number;
+  speed: number;
+  phase: number;
+}
+
+/**
+ * Animated Malaysian mouse-deer (`kancil.glb`) strolling smoothly along a meadow loop
+ * in Whispering Grove with terrain height grounding.
+ */
+function RoamingKancil({
+  centerX,
+  centerZ,
+  radiusX,
+  radiusZ,
+  speed,
+  phase,
+}: RoamingKancilProps) {
+  const groupRef = useRef<THREE.Group>(null);
+
+  useFrame((state) => {
+    if (!groupRef.current) return;
+    const a = state.clock.elapsedTime * speed + phase;
+    const x = centerX + Math.cos(a) * radiusX;
+    const z = centerZ + Math.sin(a) * radiusZ;
+    const dx = -Math.sin(a) * radiusX;
+    const dz = Math.cos(a) * radiusZ;
+    const y = sampleTerrainHeight(x, z);
+
+    groupRef.current.position.set(x, y, z);
+    groupRef.current.rotation.y = Math.atan2(dx, dz);
+  });
+
+  return (
+    <group ref={groupRef} name="roaming-kancil">
+      <NormalizedGlbModel model="kancil.glb" targetHeight={0.85} animationName="walk" />
     </group>
   );
 }

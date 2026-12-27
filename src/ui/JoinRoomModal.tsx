@@ -100,6 +100,28 @@ export function JoinRoomModal({
         </div>
 
         <div className="custom-group">
+          <label>Character Model</label>
+          <div className="chip-row">
+            {(
+              [
+                { id: 'stylized', label: 'Skyfarer (Custom)' },
+                { id: 'batik', label: 'Batik Traveler (.glb)' },
+                { id: 'kebaya', label: 'Kebaya Traveler (.glb)' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`chip-btn ${(customization.modelStyle ?? 'stylized') === opt.id ? 'selected' : ''}`}
+                onClick={() => onPreviewCustomization({ modelStyle: opt.id })}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="custom-group">
           <label>Avatar Color Preset</label>
           <div className="preset-grid">
             {AVATAR_COLOR_PRESETS.map((preset) => {
