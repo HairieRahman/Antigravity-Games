@@ -1,0 +1,215 @@
+{
+  "version": "1.0.0",
+  "theme": "Celestial Explorers & Everyday Science",
+  "quests": {
+    "brokenAstrolabe": {
+      "id": "broken-astrolabe",
+      "title": "The Broken Astrolabe",
+      "category": "solo-mystery",
+      "region": "Crystal Quarry & Observatory (North)",
+      "summary": "Find 3 glowing astronomical clues around the Northern Observatory, align the ancient brass rings using logic, and unlock the hidden Observatory chest.",
+      "clues": [
+        {
+          "id": "astrolabe-clue-1",
+          "title": "Outer Ring Inscription (Solar)",
+          "position": [-9.5, -56.5],
+          "hint": "Examine the crystal shelf west of the Observatory steps.",
+          "text": "Clue I (Outer Ring): 'Earth orbits our Sun once every year — set the Outer Ring to the GOLDEN SUN (365 days).'",
+          "answerSymbol": "sun",
+          "rewards": { "coins": 20, "diamonds": 4, "xp": 35 }
+        },
+        {
+          "id": "astrolabe-clue-2",
+          "title": "Middle Ring Inscription (Lunar)",
+          "position": [9.8, -57.2],
+          "hint": "Check the eastern terraced cliff overlooking the crystal ravine.",
+          "text": "Clue II (Middle Ring): 'Ocean tides rise and fall with our silver satellite — set the Middle Ring to the CRESCENT MOON.'",
+          "answerSymbol": "moon",
+          "rewards": { "coins": 20, "diamonds": 4, "xp": 35 }
+        },
+        {
+          "id": "astrolabe-clue-3",
+          "title": "Inner Ring Inscription (Compass)",
+          "position": [0, -72.2],
+          "hint": "Look behind the Observatory dais along the northern ridge.",
+          "text": "Clue III (Inner Ring): 'Sailors find true North by fixing their sight on Polaris — set the Inner Ring to the NORTH STAR.'",
+          "answerSymbol": "polaris",
+          "rewards": { "coins": 20, "diamonds": 4, "xp": 35 }
+        }
+      ],
+      "puzzle": {
+        "prompt": "Align the three brass gimbal rings of the Ancient Astrolabe using the Observatory's astronomical clues.",
+        "rings": [
+          {
+            "id": "outer",
+            "label": "Outer Ring (Annual Orbit)",
+            "correct": "sun",
+            "options": [
+              { "value": "comet", "label": "Comet Tail" },
+              { "value": "sun", "label": "Golden Sun" },
+              { "value": "nebula", "label": "Dust Nebula" }
+            ]
+          },
+          {
+            "id": "middle",
+            "label": "Middle Ring (Ocean Tides)",
+            "correct": "moon",
+            "options": [
+              { "value": "moon", "label": "Crescent Moon" },
+              { "value": "ringed", "label": "Ringed Planet" },
+              { "value": "meteor", "label": "Iron Meteor" }
+            ]
+          },
+          {
+            "id": "inner",
+            "label": "Inner Ring (True North)",
+            "correct": "polaris",
+            "options": [
+              { "value": "eclipse", "label": "Red Eclipse" },
+              { "value": "horizon", "label": "Low Horizon" },
+              { "value": "polaris", "label": "North Star (Polaris)" }
+            ]
+          }
+        ],
+        "rewards": { "coins": 65, "diamonds": 20, "xp": 110 }
+      },
+      "hiddenChest": {
+        "id": "astrolabe-hidden-chest",
+        "title": "Star-Reader's Hidden Chest",
+        "position": [6.8, -66.4],
+        "lore": "Inside the newly unsealed alcove rests an ancient brass compass rose and gleaming star-diamonds!",
+        "rewards": { "coins": 90, "diamonds": 30, "xp": 120 },
+        "badge": {
+          "id": "badge-star-reader",
+          "title": "Star-Reader",
+          "icon": "✦",
+          "description": "Solved The Broken Astrolabe and unsealed the Observatory cache."
+        }
+      }
+    },
+    "keepersTrial": {
+      "id": "keepers-trial",
+      "title": "Keeper's Trivia & Logic Trial",
+      "category": "learning-challenge",
+      "region": "Nexus Square & Whispering Grove",
+      "summary": "Speak with Keeper Lyra in Nexus Square or Archivist Rowan in Whispering Grove to master 3 tiers of Vocabulary, Science, and Logic trials.",
+      "npcs": [
+        {
+          "id": "npc-keeper-lyra",
+          "name": "Keeper Lyra",
+          "role": "Plaza Lore Scholar",
+          "position": [6.8, 5.8],
+          "greeting": "Welcome, Skyfarer! Ready to sharpen your mind with a quick trial of words, science, or logic?"
+        },
+        {
+          "id": "npc-archivist-rowan",
+          "name": "Archivist Rowan",
+          "role": "Grove Naturalist",
+          "position": [44.5, -1.5],
+          "greeting": "The Whispering Grove rewards curious minds. Complete my tiers to earn Diamonds and the Lorekeeper's Seal!"
+        }
+      ],
+      "tiers": [
+        {
+          "id": "tier-vocab",
+          "tierNumber": 1,
+          "title": "Tier I · Vocabulary & Wordcraft",
+          "subject": "Vocabulary",
+          "rewards": { "coins": 40, "diamonds": 12, "xp": 75 },
+          "questions": [
+            {
+              "id": "v1",
+              "prompt": "A lantern that shines clearly in the mist is described as 'luminous'. What does 'luminous' mean?",
+              "choices": ["Giving off bright light", "Extremely heavy", "Completely silent", "Very fragile"],
+              "correctIndex": 0,
+              "explanation": "'Luminous' comes from the Latin 'lumen' (light), meaning full of or shedding bright light."
+            },
+            {
+              "id": "v2",
+              "prompt": "Which word best describes a traveler who adapts quickly and finds clever solutions to puzzles?",
+              "choices": ["Reluctant", "Resourceful", "Monotonous", "Hesitant"],
+              "correctIndex": 1,
+              "explanation": "'Resourceful' means having the ability to find quick and clever ways to overcome difficulties."
+            }
+          ]
+        },
+        {
+          "id": "tier-science",
+          "tierNumber": 2,
+          "title": "Tier II · Nature & Earth Science",
+          "subject": "Science",
+          "rewards": { "coins": 55, "diamonds": 16, "xp": 95 },
+          "questions": [
+            {
+              "id": "s1",
+              "prompt": "Why do coastal ocean tides rise and fall twice each day near the Sunlit Lighthouse?",
+              "choices": [
+                "Wind blowing across the beach",
+                "Gravitational pull of the Moon and Sun",
+                "Volcanic heat beneath the pier",
+                "Fish swimming toward the shore"
+              ],
+              "correctIndex": 1,
+              "explanation": "The Moon's gravitational pull (assisted by the Sun) creates tidal bulges in Earth's oceans."
+            },
+            {
+              "id": "s2",
+              "prompt": "How do trees in Whispering Grove convert sunlight, water, and carbon dioxide into energy?",
+              "choices": ["Evaporation", "Photosynthesis", "Condensation", "Magnetism"],
+              "correctIndex": 1,
+              "explanation": "During photosynthesis, chlorophyll in leaves uses sunlight to turn water and CO2 into glucose and oxygen."
+            }
+          ]
+        },
+        {
+          "id": "tier-logic",
+          "tierNumber": 3,
+          "title": "Tier III · Logic & Problem Solving",
+          "subject": "Logic",
+          "rewards": { "coins": 75, "diamonds": 22, "xp": 130 },
+          "badge": {
+            "id": "badge-lorekeeper",
+            "title": "Lorekeeper's Seal",
+            "icon": "📜",
+            "description": "Completed all 3 tiers of the Keeper's Trivia & Logic Trial."
+          },
+          "questions": [
+            {
+              "id": "l1",
+              "prompt": "A crystal sequence chimes at: 3, 6, 12, 24, ___. What number comes next?",
+              "choices": ["36", "42", "48", "30"],
+              "correctIndex": 2,
+              "explanation": "Each number doubles the previous one (24 × 2 = 48)."
+            },
+            {
+              "id": "l2",
+              "prompt": "Three chests sit on the dock: Red is heavier than Blue, and Gold is heavier than Red. Which chest is lightest?",
+              "choices": ["Gold", "Red", "Blue", "They weigh the same"],
+              "correctIndex": 2,
+              "explanation": "Gold > Red > Blue, so the Blue chest is the lightest."
+            }
+          ]
+        }
+      ]
+    },
+    "twinPlates": {
+      "id": "twin-plates-grove",
+      "title": "Twin Pressure Plates of the Grove",
+      "category": "coop-mystery",
+      "region": "Whispering Grove (East)",
+      "summary": "Stand on both synchronized ancient rune plates in Whispering Grove at the same time with another player — or summon Pip the AI Companion for solo play!",
+      "plateAlpha": { "x": 47.5, "z": 5.5, "radius": 1.85 },
+      "plateBeta": { "x": 55.5, "z": 3.5, "radius": 1.85 },
+      "relicPosition": { "x": 51.5, "z": 4.5 },
+      "holdDurationSeconds": 1.5,
+      "lore": "In unison, the Twin Rune Plates resonate with emerald light—proving that cooperation unlocks the oldest secrets of the Grove!",
+      "rewards": { "coins": 85, "diamonds": 28, "xp": 145 },
+      "badge": {
+        "id": "badge-harmonic-twin",
+        "title": "Harmonic Twin",
+        "icon": "◈",
+        "description": "Synchronized the Twin Pressure Plates of Whispering Grove."
+      }
+    }
+  }
+}
