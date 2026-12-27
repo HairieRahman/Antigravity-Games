@@ -11,11 +11,12 @@ import type {
 } from './types';
 
 export function isSupabaseConfigured(): boolean {
-  const url = import.meta.env.VITE_SUPABASE_URL;
-  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const url = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
+  const key = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
   return Boolean(
     url &&
       key &&
+      url.startsWith('http') &&
       !url.includes('your-project-ref') &&
       !key.includes('your-public-anon-key'),
   );
@@ -24,7 +25,7 @@ export function isSupabaseConfigured(): boolean {
 /**
  * Production `supabase` MultiplayerClient powered by Supabase Realtime Presence & Broadcast.
  * Syncs player presence, throttled movement/animation states, chat, emotes, light beacons,
- * and synchronized Co-op puzzle triggers across real devices on static Netlify hosting.
+ * deployables, and synchronized Co-op puzzle triggers across phones, laptops, and browsers.
  */
 export class SupabaseRealtimeClient implements MultiplayerClient {
   readonly mode = 'supabase' as const;
@@ -35,6 +36,9 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
   private supabase: SupabaseClient;
   private channel: RealtimeChannel | null = null;
   private peers = new Map<string, RemotePlayerSnapshot>();
+  private lastLocalState: RemotePlayerSnapshot | null = null;
+  private keepaliveTimer: number | null = null;
+  private lastTrackAt = 0;
 
   private peerListeners = new Set<(peers: RemotePlayerSnapshot[]) => void>();
   private chatListeners = new Set<(msg: ChatMessage) => void>();
@@ -44,8 +48,8 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
   private statusListeners = new Set<(status: RoomConnectionStatus) => void>();
 
   constructor() {
-    const url = import.meta.env.VITE_SUPABASE_URL as string;
-    const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+    const url = (import.meta.env.VITE_SUPABASE_URL as string).trim();
+    const key = (import.meta.env.VITE_SUPABASE_ANON_KEY as string).trim();
     this.supabase = createClient(url, key, {
       realtime: { params: { eventsPerSecond: 20 } },
     });
@@ -55,6 +59,7 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
     this.disconnect();
     this.roomId = roomId.trim() || 'Plaza-1';
     this.localId = initialState.id;
+    this.lastLocalState = { ...initialState, lastSeenAt: Date.now() };
     this.setStatus('connecting');
 
     const channel = this.supabase.channel(`rap-room:${this.roomId}`, {
@@ -79,6 +84,9 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
             y: existing?.y ?? latest.y,
             z: existing?.z ?? latest.z,
             yaw: existing?.yaw ?? latest.yaw,
+            emote: existing?.emote ?? latest.emote,
+            emoteBubble: existing?.emoteBubble ?? latest.emoteBubble,
+            emoteTimestamp: existing?.emoteTimestamp ?? latest.emoteTimestamp,
             lastSeenAt: Date.now(),
           });
         }
@@ -86,6 +94,20 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
           if (!activeIds.has(id)) this.peers.delete(id);
         }
         this.emitPeers();
+      })
+      .on('broadcast', { event: 'hello' }, ({ payload }) => {
+        const snap = payload as RemotePlayerSnapshot;
+        if (!snap || snap.id === this.localId) return;
+        this.peers.set(snap.id, { ...snap, lastSeenAt: Date.now() });
+        this.emitPeers();
+        // Reply immediately with our live position/cosmetics so joining device sees us right away
+        if (this.lastLocalState) {
+          void channel.send({
+            type: 'broadcast',
+            event: 'state',
+            payload: { ...this.lastLocalState, lastSeenAt: Date.now() },
+          });
+        }
       })
       .on('broadcast', { event: 'state' }, ({ payload }) => {
         const snap = payload as RemotePlayerSnapshot;
@@ -142,17 +164,52 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
     this.channel = channel;
 
     await new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+
+      const timeout = window.setTimeout(() => {
+        done();
+      }, 6000);
+
       channel.subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
+          window.clearTimeout(timeout);
+          this.lastTrackAt = Date.now();
           await channel.track({ ...initialState, lastSeenAt: Date.now() });
           this.setStatus('connected');
-          resolve();
+          void channel.send({
+            type: 'broadcast',
+            event: 'hello',
+            payload: { ...initialState, lastSeenAt: Date.now() },
+          });
+          this.keepaliveTimer = window.setInterval(() => {
+            if (this.lastLocalState && this.status === 'connected') {
+              void channel.send({
+                type: 'broadcast',
+                event: 'state',
+                payload: { ...this.lastLocalState, lastSeenAt: Date.now() },
+              });
+            }
+          }, 2500);
+          done();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          window.clearTimeout(timeout);
+          this.setStatus('offline');
+          done();
         }
       });
     });
   }
 
   disconnect(): void {
+    if (this.keepaliveTimer !== null) {
+      window.clearInterval(this.keepaliveTimer);
+      this.keepaliveTimer = null;
+    }
     if (this.channel) {
       void this.supabase.removeChannel(this.channel);
       this.channel = null;
@@ -163,12 +220,20 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
   }
 
   sendState(state: RemotePlayerSnapshot): void {
+    const stamped = { ...state, lastSeenAt: Date.now() };
+    this.lastLocalState = stamped;
     if (!this.channel || this.status !== 'connected') return;
     void this.channel.send({
       type: 'broadcast',
       event: 'state',
-      payload: { ...state, lastSeenAt: Date.now() },
+      payload: stamped,
     });
+    // Refresh Presence payload periodically so late joiners receive current position & cosmetics
+    const now = Date.now();
+    if (now - this.lastTrackAt > 4000) {
+      this.lastTrackAt = now;
+      void this.channel.track(stamped);
+    }
   }
 
   sendChat(message: ChatMessage): void {
@@ -177,11 +242,20 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
   }
 
   sendEmote(emote: EmoteId, bubbleText: string): void {
+    const timestamp = Date.now();
+    if (this.lastLocalState) {
+      this.lastLocalState = {
+        ...this.lastLocalState,
+        emote,
+        emoteBubble: bubbleText,
+        emoteTimestamp: timestamp,
+      };
+    }
     if (!this.channel || this.status !== 'connected') return;
     void this.channel.send({
       type: 'broadcast',
       event: 'emote',
-      payload: { senderId: this.localId, emote, bubbleText, timestamp: Date.now() },
+      payload: { senderId: this.localId, emote, bubbleText, timestamp },
     });
   }
 

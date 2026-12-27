@@ -9,12 +9,13 @@ export { SupabaseRealtimeClient, isSupabaseConfigured } from './supabaseClient';
 export { RemotePlayers, type RemotePlayersProps } from './RemotePlayers';
 
 /**
- * Resolves the active multiplayer transport mode from environment or explicit override.
- * Safely falls back to `local-broadcast` when Supabase credentials are not configured.
+ * Resolves the active multiplayer transport mode.
+ * Automatically activates `supabase` whenever valid Supabase credentials are configured
+ * (unless explicitly overridden to `local-broadcast`), falling back cleanly to `local-broadcast`.
  */
 export function resolveMultiplayerMode(preferred?: MultiplayerMode): MultiplayerMode {
-  const envMode = import.meta.env.VITE_MULTIPLAYER_MODE as MultiplayerMode | undefined;
-  const target = preferred ?? envMode ?? 'local-broadcast';
+  const envMode = (import.meta.env.VITE_MULTIPLAYER_MODE ?? '').trim() as MultiplayerMode | '';
+  const target = preferred ?? (envMode || (isSupabaseConfigured() ? 'supabase' : 'local-broadcast'));
   if (target === 'supabase' && isSupabaseConfigured()) {
     return 'supabase';
   }
