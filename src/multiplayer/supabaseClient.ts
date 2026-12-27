@@ -22,10 +22,17 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
+const PRESENCE_GRACE_MS = 18000;
+
 /**
  * Production `supabase` MultiplayerClient powered by Supabase Realtime Presence & Broadcast.
  * Syncs player presence, throttled movement/animation states, chat, emotes, light beacons,
  * deployables, and synchronized Co-op puzzle triggers across phones, laptops, and browsers.
+ *
+ * Includes idle/background-tab resilience:
+ * - Explicit `leave` broadcast on tab close / disconnect for instant cleanup.
+ * - Grace window so momentary mobile/background WebSocket throttling does not hide idle peers.
+ * - Automatic re-track + `hello` broadcast when a backgrounded tab regains focus/visibility.
  */
 export class SupabaseRealtimeClient implements MultiplayerClient {
   readonly mode = 'supabase' as const;
@@ -36,8 +43,10 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
   private supabase: SupabaseClient;
   private channel: RealtimeChannel | null = null;
   private peers = new Map<string, RemotePlayerSnapshot>();
+  private presentIds = new Set<string>();
   private lastLocalState: RemotePlayerSnapshot | null = null;
   private keepaliveTimer: number | null = null;
+  private pruneTimer: number | null = null;
   private lastTrackAt = 0;
 
   private peerListeners = new Set<(peers: RemotePlayerSnapshot[]) => void>();
@@ -73,6 +82,7 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
       .on('presence', { event: 'sync' }, () => {
         const presenceState = channel.presenceState<RemotePlayerSnapshot>();
         const activeIds = new Set<string>();
+        const now = Date.now();
         for (const [key, entries] of Object.entries(presenceState)) {
           if (key === this.localId || entries.length === 0) continue;
           activeIds.add(key);
@@ -87,11 +97,15 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
             emote: existing?.emote ?? latest.emote,
             emoteBubble: existing?.emoteBubble ?? latest.emoteBubble,
             emoteTimestamp: existing?.emoteTimestamp ?? latest.emoteTimestamp,
-            lastSeenAt: Date.now(),
+            lastSeenAt: now,
           });
         }
-        for (const id of Array.from(this.peers.keys())) {
-          if (!activeIds.has(id)) this.peers.delete(id);
+        this.presentIds = activeIds;
+        // Keep recently-seen idle peers during brief background/mobile presence hiccups
+        for (const [id, peer] of this.peers.entries()) {
+          if (!activeIds.has(id) && now - peer.lastSeenAt > PRESENCE_GRACE_MS) {
+            this.peers.delete(id);
+          }
         }
         this.emitPeers();
       })
@@ -100,7 +114,6 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
         if (!snap || snap.id === this.localId) return;
         this.peers.set(snap.id, { ...snap, lastSeenAt: Date.now() });
         this.emitPeers();
-        // Reply immediately with our live position/cosmetics so joining device sees us right away
         if (this.lastLocalState) {
           void channel.send({
             type: 'broadcast',
@@ -120,6 +133,13 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
           lastSeenAt: Date.now(),
         });
         this.emitPeers();
+      })
+      .on('broadcast', { event: 'leave' }, ({ payload }) => {
+        const ev = payload as { senderId?: string };
+        if (ev?.senderId && this.peers.delete(ev.senderId)) {
+          this.presentIds.delete(ev.senderId);
+          this.emitPeers();
+        }
       })
       .on('broadcast', { event: 'chat' }, ({ payload }) => {
         const msg = payload as ChatMessage;
@@ -179,22 +199,15 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
         if (status === 'SUBSCRIBED') {
           window.clearTimeout(timeout);
           this.lastTrackAt = Date.now();
-          await channel.track({ ...initialState, lastSeenAt: Date.now() });
+          const current = this.lastLocalState ?? { ...initialState, lastSeenAt: Date.now() };
+          await channel.track(current);
           this.setStatus('connected');
           void channel.send({
             type: 'broadcast',
             event: 'hello',
-            payload: { ...initialState, lastSeenAt: Date.now() },
+            payload: { ...current, lastSeenAt: Date.now() },
           });
-          this.keepaliveTimer = window.setInterval(() => {
-            if (this.lastLocalState && this.status === 'connected') {
-              void channel.send({
-                type: 'broadcast',
-                event: 'state',
-                payload: { ...this.lastLocalState, lastSeenAt: Date.now() },
-              });
-            }
-          }, 2500);
+          this.startTimersAndListeners();
           done();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           window.clearTimeout(timeout);
@@ -206,15 +219,20 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
   }
 
   disconnect(): void {
-    if (this.keepaliveTimer !== null) {
-      window.clearInterval(this.keepaliveTimer);
-      this.keepaliveTimer = null;
-    }
+    this.stopTimersAndListeners();
     if (this.channel) {
+      if (this.localId && this.status === 'connected') {
+        void this.channel.send({
+          type: 'broadcast',
+          event: 'leave',
+          payload: { senderId: this.localId },
+        });
+      }
       void this.supabase.removeChannel(this.channel);
       this.channel = null;
     }
     this.peers.clear();
+    this.presentIds.clear();
     this.emitPeers();
     this.setStatus('offline');
   }
@@ -228,7 +246,6 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
       event: 'state',
       payload: stamped,
     });
-    // Refresh Presence payload periodically so late joiners receive current position & cosmetics
     const now = Date.now();
     if (now - this.lastTrackAt > 4000) {
       this.lastTrackAt = now;
@@ -305,6 +322,67 @@ export class SupabaseRealtimeClient implements MultiplayerClient {
     listener(this.status);
     return () => this.statusListeners.delete(listener);
   }
+
+  private startTimersAndListeners(): void {
+    this.stopTimersAndListeners();
+    this.keepaliveTimer = window.setInterval(() => {
+      if (this.channel && this.lastLocalState && this.status === 'connected') {
+        const payload = { ...this.lastLocalState, lastSeenAt: Date.now() };
+        void this.channel.send({ type: 'broadcast', event: 'state', payload });
+        void this.channel.track(payload);
+      }
+    }, 3000);
+
+    this.pruneTimer = window.setInterval(() => {
+      const now = Date.now();
+      let changed = false;
+      for (const [id, peer] of this.peers.entries()) {
+        if (!this.presentIds.has(id) && now - peer.lastSeenAt > PRESENCE_GRACE_MS) {
+          this.peers.delete(id);
+          changed = true;
+        }
+      }
+      if (changed) this.emitPeers();
+    }, 3000);
+
+    document.addEventListener('visibilitychange', this.handleWake);
+    window.addEventListener('focus', this.handleWake);
+    window.addEventListener('online', this.handleWake);
+    window.addEventListener('beforeunload', this.handleBeforeUnload);
+  }
+
+  private stopTimersAndListeners(): void {
+    if (this.keepaliveTimer !== null) {
+      window.clearInterval(this.keepaliveTimer);
+      this.keepaliveTimer = null;
+    }
+    if (this.pruneTimer !== null) {
+      window.clearInterval(this.pruneTimer);
+      this.pruneTimer = null;
+    }
+    document.removeEventListener('visibilitychange', this.handleWake);
+    window.removeEventListener('focus', this.handleWake);
+    window.removeEventListener('online', this.handleWake);
+    window.removeEventListener('beforeunload', this.handleBeforeUnload);
+  }
+
+  private handleWake = (): void => {
+    if (document.visibilityState === 'hidden') return;
+    if (!this.channel || !this.lastLocalState || this.status !== 'connected') return;
+    const payload = { ...this.lastLocalState, lastSeenAt: Date.now() };
+    void this.channel.track(payload);
+    void this.channel.send({ type: 'broadcast', event: 'hello', payload });
+  };
+
+  private handleBeforeUnload = (): void => {
+    if (this.channel && this.localId) {
+      void this.channel.send({
+        type: 'broadcast',
+        event: 'leave',
+        payload: { senderId: this.localId },
+      });
+    }
+  };
 
   private emitPeers(): void {
     const list = Array.from(this.peers.values());
